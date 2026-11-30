@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -42,6 +43,7 @@ public:
 
     /// Calls fn(name, value) for every variable, in order.
     template <typename Fn>
+        requires std::invocable<Fn&, std::string_view, std::string_view>
     void ForEach(Fn&& fn) const
     {
         if (kind_ == Kind::kList) {
