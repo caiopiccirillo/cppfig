@@ -1,0 +1,30 @@
+# cppcheck findings that are false positives for this code base. Findings
+# confined to one line are suppressed next to it with `// cppcheck-suppress`.
+
+# Headers outside the project.
+missingIncludeSystem
+*:*/vcpkg_installed/*
+
+# Setting declarations are read through concepts and templates (env_override,
+# for instance), which cppcheck does not follow; the over-aligned test type
+# exists for its size.
+unusedStructMember
+
+# The private consteval checks are called from static_assert, which cppcheck
+# does not count as a use.
+unusedPrivateFunction:src/cppfig/schema.h
+
+# cppcheck merges the ConfigTraits specializations into one class, so the
+# duration specialization looks like it redefines the integer and floating-point
+# ones, and their instantiations look like conflicting definitions.
+duplInheritedMember:src/cppfig/chrono.h
+ctuOneDefinitionRuleViolation:src/cppfig/traits.h
+
+# Google Benchmark calls benchmarks through a function pointer taking a
+# non-const benchmark::State&.
+constParameterCallback:benchmark/*
+
+# The counting allocator only divides by alignments above the default one, and
+# the nothrow allocation is initialized with 1.
+zerodiv:test/allocation_test.cpp
+uninitdata:test/allocation_test.cpp

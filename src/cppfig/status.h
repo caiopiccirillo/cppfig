@@ -123,6 +123,7 @@ class StatusOr {
 
 public:
     /// @brief Constructs a StatusOr holding a value (implicit conversion).
+    // cppcheck-suppress noExplicitConstructor ; implicit like std::expected
     StatusOr(T value)  // NOLINT(google-explicit-constructor)
         : storage_(std::move(value))
     {
@@ -135,6 +136,7 @@ public:
     /// an internal error instead, so the result is never both empty and OK.
     ///
     /// @pre status must not be OK.
+    // cppcheck-suppress noExplicitConstructor ; implicit like std::expected
     StatusOr(Status status)  // NOLINT(google-explicit-constructor)
         : storage_(ErrorFrom(std::move(status)))
     {

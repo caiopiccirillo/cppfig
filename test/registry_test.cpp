@@ -271,11 +271,11 @@ namespace {
 
     TEST(ValidatorTest, UsesTypedCompositionWithoutTypeErasure)
     {
-        constexpr auto validator = Min(1).And(Max(10));
-        static_assert(ValidatorFor<std::remove_cvref_t<decltype(validator)>, int>);
-        EXPECT_TRUE(validator(5));
-        EXPECT_FALSE(validator(0));
-        EXPECT_FALSE(validator(11));
+        constexpr auto both = Min(1).And(Max(10));
+        static_assert(ValidatorFor<std::remove_cvref_t<decltype(both)>, int>);
+        EXPECT_TRUE(both(5));
+        EXPECT_FALSE(both(0));
+        EXPECT_FALSE(both(11));
 
         constexpr auto either = Positive<int>().Or(Min(-5));
         EXPECT_TRUE(either(-3));
@@ -324,10 +324,10 @@ namespace {
     // so OneOf must copy them rather than keep views (caught by ASan otherwise).
     TEST(ValidatorTest, OneOfCopiesStdStringValues)
     {
-        const auto validator = OneOf(std::string("a-long-allowed-value-that-allocates"), std::string("another-long-allowed-value"));
-        static_assert(std::is_same_v<decltype(validator.allowed_values)::value_type, std::string>);
-        EXPECT_TRUE(validator(std::string("a-long-allowed-value-that-allocates")));
-        EXPECT_FALSE(validator(std::string("a-value-that-was-never-allowed")));
+        const auto allowed = OneOf(std::string("a-long-allowed-value-that-allocates"), std::string("another-long-allowed-value"));
+        static_assert(std::is_same_v<decltype(allowed.allowed_values)::value_type, std::string>);
+        EXPECT_TRUE(allowed(std::string("a-long-allowed-value-that-allocates")));
+        EXPECT_FALSE(allowed(std::string("a-value-that-was-never-allowed")));
 
         // String literals are still held as views, without copying.
         static_assert(std::is_same_v<decltype(OneOf("debug", "info").allowed_values)::value_type, std::string_view>);

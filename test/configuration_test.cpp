@@ -140,7 +140,7 @@ namespace {
         EXPECT_EQ(unknown[1].line, 12U);
 
         std::size_t visited = 0;
-        for (const UnknownKey key : unknown) {
+        for (const UnknownKey& key : unknown) {
             EXPECT_EQ(key.path, unknown[visited].path);
             ++visited;
         }
@@ -391,6 +391,7 @@ namespace {
 
         // The configuration outlives the document it was loaded with.
         const TestConfiguration config = std::move(loaded->config);
+        // cppcheck-suppress unreadVariable ; destroying the document is the point
         loaded = InvalidArgumentError("discarded");
         EXPECT_EQ(config.Get<settings::ServerPort>(), 9000);
     }
