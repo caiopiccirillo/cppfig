@@ -62,6 +62,70 @@ namespace detail {
         return 0;
     }
 
+    /// Owns a file descriptor and closes it when destroyed.
+    class UniqueFd {
+    public:
+        explicit UniqueFd(int fd) noexcept
+            : fd_(fd)
+        {
+        }
+
+        UniqueFd(const UniqueFd&) = delete;
+        UniqueFd(UniqueFd&&) = delete;
+        auto operator=(const UniqueFd&) -> UniqueFd& = delete;
+        auto operator=(UniqueFd&&) -> UniqueFd& = delete;
+
+        ~UniqueFd()
+        {
+            if (fd_ >= 0) {
+                ::close(fd_);
+            }
+        }
+
+        [[nodiscard]] auto Get() const noexcept -> int { return fd_; }
+
+        /// Closes the descriptor now and returns 0 or the errno value. Unlike
+        /// the destructor, this reports the failure, which on some file
+        /// systems is how a failed write shows up.
+        [[nodiscard]] auto Close() noexcept -> int
+        {
+            const int result = ::close(fd_);
+            fd_ = -1;
+            return result == 0 ? 0 : errno;
+        }
+
+    private:
+        int fd_;
+    };
+
+    /// Removes a file when destroyed, unless Keep was called.
+    class RemoveFileOnExit {
+    public:
+        /// file must outlive this object.
+        explicit RemoveFileOnExit(const std::filesystem::path& file) noexcept
+            : file_(&file)
+        {
+        }
+
+        RemoveFileOnExit(const RemoveFileOnExit&) = delete;
+        RemoveFileOnExit(RemoveFileOnExit&&) = delete;
+        auto operator=(const RemoveFileOnExit&) -> RemoveFileOnExit& = delete;
+        auto operator=(RemoveFileOnExit&&) -> RemoveFileOnExit& = delete;
+
+        ~RemoveFileOnExit()
+        {
+            if (!kept_) {
+                ::unlink(file_->c_str());
+            }
+        }
+
+        void Keep() noexcept { kept_ = true; }
+
+    private:
+        const std::filesystem::path* file_;
+        bool kept_ = false;
+    };
+
     [[nodiscard]] inline auto ReplaceFileAtomically(const std::filesystem::path& destination, std::string_view text) -> Status
     {
         // Unique per process and call, so concurrent saves never share a temporary.
@@ -70,61 +134,58 @@ namespace detail {
         // Lets the process umask decide the mode of a newly created file.
         constexpr ::mode_t kNewFileMode = 0666;
         std::filesystem::path temporary;
-        int fd = -1;
-        for (int attempt = 0; attempt < kMaxAttempts && fd < 0; ++attempt) {
+        int created = -1;
+        for (int attempt = 0; attempt < kMaxAttempts && created < 0; ++attempt) {
             temporary = destination;
             temporary += ".cppfig-" + std::to_string(::getpid()) + "-" + std::to_string(counter.fetch_add(1)) + ".tmp";
-            fd = ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, kNewFileMode);
-            if (fd < 0 && errno != EEXIST) {
+            created = ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, kNewFileMode);
+            if (created < 0 && errno != EEXIST) {
                 return InternalError("Failed to create temporary configuration file '" + temporary.string() + "': " + ErrorText(errno));
             }
         }
-        if (fd < 0) {
+        if (created < 0) {
             return InternalError("Failed to create a unique temporary file for '" + destination.string() + "'");
         }
+        UniqueFd file(created);
+        // Until the rename succeeds, every way out removes the temporary file.
+        RemoveFileOnExit remove_temporary(temporary);
 
-        const auto fail = [&](std::string_view action, int code) -> Status {
-            if (fd >= 0) {
-                ::close(fd);
-            }
-            ::unlink(temporary.c_str());
+        const auto failure = [&destination](std::string_view action, int code) -> Status {
             return InternalError("Failed to " + std::string(action) + " '" + destination.string() + "': " + ErrorText(code));
         };
 
         struct ::stat existing {};
         if (::stat(destination.c_str(), &existing) == 0) {
             constexpr ::mode_t kPermissionBits = S_ISUID | S_ISGID | S_ISVTX | S_IRWXU | S_IRWXG | S_IRWXO;
-            if (::fchmod(fd, existing.st_mode & kPermissionBits) != 0) {
-                return fail("copy the permissions of", errno);
+            if (::fchmod(file.Get(), existing.st_mode & kPermissionBits) != 0) {
+                return failure("copy the permissions of", errno);
             }
             // Changing the owner needs privileges; without them the new file
             // belongs to the saving user, as any rewrite by that user would.
-            if (::fchown(fd, existing.st_uid, existing.st_gid) != 0) {
+            if (::fchown(file.Get(), existing.st_uid, existing.st_gid) != 0) {
             }
         }
 
-        if (const int code = WriteAll(fd, text); code != 0) {
-            return fail("write the temporary file for", code);
+        if (const int code = WriteAll(file.Get(), text); code != 0) {
+            return failure("write the temporary file for", code);
         }
-        if (::fsync(fd) != 0) {
-            return fail("flush the temporary file for", errno);
+        if (::fsync(file.Get()) != 0) {
+            return failure("flush the temporary file for", errno);
         }
-        const int closed = ::close(fd);
-        fd = -1;
-        if (closed != 0) {
-            return fail("close the temporary file for", errno);
+        if (const int code = file.Close(); code != 0) {
+            return failure("close the temporary file for", code);
         }
         if (::rename(temporary.c_str(), destination.c_str()) != 0) {
-            return fail("replace", errno);
+            return failure("replace", errno);
         }
+        remove_temporary.Keep();
 
         // Make the rename itself durable. The new file is already in place, so
         // a failure here is not reported as a failed save.
-        const auto directory = destination.has_parent_path() ? destination.parent_path() : std::filesystem::path(".");
-        const int directory_fd = ::open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-        if (directory_fd >= 0) {
-            ::fsync(directory_fd);
-            ::close(directory_fd);
+        const auto directory_path = destination.has_parent_path() ? destination.parent_path() : std::filesystem::path(".");
+        const UniqueFd directory(::open(directory_path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+        if (directory.Get() >= 0) {
+            ::fsync(directory.Get());
         }
         return OkStatus();
     }
