@@ -135,7 +135,7 @@ namespace detail {
         ValidatorFunction<T> validate;
         /// False when the default is a constant the registry already checked
         /// at compile time, so checking it again at run time cannot fail.
-        bool check_default;
+        bool check_default = true;
     };
 
     template <typename S>
@@ -398,10 +398,14 @@ private:
         UnknownKeyPolicy unknown_key_policy = UnknownKeyPolicy::kReject;
         detail::ErrorList errors;
 
-        // The slot addresses point into this object.
+        // The slot addresses point into this object, so it is neither copied
+        // nor moved.
         LoadState() = default;
         LoadState(const LoadState&) = delete;
+        LoadState(LoadState&&) = delete;
         auto operator=(const LoadState&) -> LoadState& = delete;
+        auto operator=(LoadState&&) -> LoadState& = delete;
+        ~LoadState() = default;
     };
 
     /// Moves every value out of candidates, all of which must be engaged.
