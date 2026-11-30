@@ -11,9 +11,15 @@
 
 namespace cppfig {
 
-/// @brief Error codes used by cppfig operations.
+/// @brief Error codes carried by a Status.
+///
+/// cppfig reports invalid text, values and arguments as kInvalidArgument and
+/// I/O failures as kInternal. A missing configuration file is not an error: it
+/// loads as defaults. kNotFound is there for code built on cppfig, such as an
+/// application that requires its configuration file to exist.
 enum class StatusCode : std::uint8_t {
     kOk = 0,
+    kNotFound,
     kInvalidArgument,
     kInternal,
 };
@@ -84,6 +90,12 @@ private:
 /// @brief Returns an OK status.
 [[nodiscard]] inline auto OkStatus() -> Status { return {}; }
 
+/// @brief Returns a NotFound error status.
+[[nodiscard]] inline auto NotFoundError(std::string message) -> Status
+{
+    return { StatusCode::kNotFound, std::move(message) };
+}
+
 /// @brief Returns an InvalidArgument error status.
 [[nodiscard]] inline auto InvalidArgumentError(std::string message) -> Status
 {
@@ -97,6 +109,12 @@ private:
 }
 
 // Status-code checkers
+
+/// @brief Returns true if the status has code kNotFound.
+[[nodiscard]] inline auto IsNotFound(const Status& status) noexcept -> bool
+{
+    return status.code() == StatusCode::kNotFound;
+}
 
 /// @brief Returns true if the status has code kInvalidArgument.
 [[nodiscard]] inline auto IsInvalidArgument(const Status& status) noexcept -> bool
