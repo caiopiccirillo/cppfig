@@ -176,7 +176,7 @@ namespace {
     {
         TestRegistry::ForEachSetting([]<typename S>() {
             EXPECT_EQ(TestRegistry::FindPath(S::path), TestRegistry::index<S>);
-            EXPECT_EQ(TestRegistry::GetPaths()[TestRegistry::index<S>], S::path);
+            EXPECT_EQ(TestRegistry::GetPaths().at(TestRegistry::index<S>), S::path);
         });
         EXPECT_EQ(TestRegistry::FindPath("server.missing"), TestRegistry::size);
         EXPECT_EQ(TestRegistry::FindPath("SERVER.HOST"), TestRegistry::size);

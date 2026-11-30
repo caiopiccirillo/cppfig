@@ -51,8 +51,8 @@ void CheckRoundTrip(std::string_view path, std::string_view value)
         [&failed](const cppfig::ConfError&) { failed = true; });
     CPPFIG_FUZZ_CHECK(!failed);
     CPPFIG_FUZZ_CHECK(entries.size() == 1);
-    CPPFIG_FUZZ_CHECK(entries[0].path == path);
-    CPPFIG_FUZZ_CHECK(entries[0].text == value);
+    CPPFIG_FUZZ_CHECK(entries.at(0).path == path);
+    CPPFIG_FUZZ_CHECK(entries.at(0).text == value);
 }
 
 }  // namespace

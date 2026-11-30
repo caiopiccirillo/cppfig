@@ -20,17 +20,17 @@ struct Name {
         constexpr std::string_view prefix = "scale.s";
         std::size_t position = 0;
         for (const char c : prefix) {
-            buffer[position++] = c;
+            buffer.at(position++) = c;
         }
         std::array<char, 20> digits {};
         std::size_t count = 0;
         std::size_t value = I;
         do {
-            digits[count++] = static_cast<char>('0' + (value % 10));
+            digits.at(count++) = static_cast<char>('0' + (value % 10));
             value /= 10;
         } while (value != 0);
         while (count != 0) {
-            buffer[position++] = digits[--count];
+            buffer.at(position++) = digits.at(--count);
         }
         return std::pair { buffer, position };
     }();

@@ -52,6 +52,9 @@ public:
             }
             return;
         }
+        // environ is a null-terminated array of unknown length, so it is
+        // walked with a pointer.
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
         for (char* const* entry = ProcessEntries(); entry != nullptr && *entry != nullptr; ++entry) {
             const std::string_view text(*entry);
             const auto equals = text.find('=');

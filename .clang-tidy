@@ -1,5 +1,6 @@
 Checks: >
   bugprone-*,
+  cppcoreguidelines-pro-bounds-*,
   google-*,
   misc-*,
   modernize-*,
@@ -21,6 +22,11 @@ Checks: >
 #   the trailing form; void functions keep the leading one.
 # - portability-avoid-pragma-once: every supported compiler has #pragma once.
 # - readability-identifier-length: short names such as c, i and fd are clear.
+#
+# Of the C++ Core Guidelines checks, the bounds profile is on: no unchecked
+# subscripts (use at(), algorithms or range-for), no pointer arithmetic and no
+# array-to-pointer decay. The few places a C API needs a raw pointer say why
+# next to a NOLINT.
 #
 # test/, fuzz/, benchmark/ and examples/ relax a few more in their own
 # .clang-tidy files.

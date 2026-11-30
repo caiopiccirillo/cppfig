@@ -74,7 +74,7 @@ private:
     static void ParseLine(std::string_view line, std::size_t line_number, std::string& decoded, EntryFn& on_entry, ErrorFn& on_error)
     {
         const std::size_t first = line.find_first_not_of(kWhitespace);
-        if (first == std::string_view::npos || line[first] == '#') {
+        if (first == std::string_view::npos || line.at(first) == '#') {
             return;
         }
 
@@ -115,15 +115,13 @@ private:
         if (path.empty() || path.front() == '.' || path.back() == '.') {
             return false;
         }
-        for (std::size_t i = 0; i < path.size(); ++i) {
-            const char c = path[i];
+        char previous = '\0';
+        for (const char c : path) {
             const auto value = static_cast<unsigned char>(c);
-            if (value <= ' ' || value == kDelete || c == '#' || c == '"' || c == '\\') {
+            if (value <= ' ' || value == kDelete || c == '#' || c == '"' || c == '\\' || (c == '.' && previous == '.')) {
                 return false;
             }
-            if (c == '.' && i > 0 && path[i - 1] == '.') {
-                return false;
-            }
+            previous = c;
         }
         return true;
     }
@@ -146,7 +144,7 @@ private:
     /// ends the value and starts a comment.
     [[nodiscard]] static auto DecodeValue(std::string_view line, std::size_t start, std::string& decoded) -> DecodedValue
     {
-        if (start == line.size() || line[start] != '"') {
+        if (start == line.size() || line.at(start) != '"') {
             const std::size_t comment = line.find('#', start);
             const auto raw = TrimRight(line.substr(start, comment == std::string_view::npos ? std::string_view::npos : comment - start));
             if (const std::size_t quote = raw.find('"'); quote != std::string_view::npos) {
@@ -157,10 +155,10 @@ private:
 
         decoded.clear();
         for (std::size_t i = start + 1; i < line.size(); ++i) {
-            const char c = line[i];
+            const char c = line.at(i);
             if (c == '"') {
                 const std::size_t next = line.find_first_not_of(kWhitespace, i + 1);
-                if (next != std::string_view::npos && line[next] != '#') {
+                if (next != std::string_view::npos && line.at(next) != '#') {
                     return Error(next, "characters after the closing quote");
                 }
                 return DecodedValue { .text = decoded, .column = 0, .message = {} };
@@ -172,7 +170,7 @@ private:
             if (i + 1 == line.size()) {
                 return Error(i, "unterminated escape sequence");
             }
-            switch (line[++i]) {
+            switch (line.at(++i)) {
             case '\\':
                 decoded.push_back('\\');
                 break;
