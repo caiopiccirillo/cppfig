@@ -229,4 +229,17 @@ private:
     static_assert(SortedPathsAreUnique(), "Registry paths must be unique and neither path may be a prefix of another");
 };
 
+namespace detail {
+
+    /// Accepts a Registry or a struct derived from one. Declared only, for
+    /// IsRegistry to test the conversion.
+    template <typename... Settings>
+    void AsRegistry(const Registry<Settings...>& registry);
+
+}  // namespace detail
+
+/// @brief A Registry, or a struct derived from one.
+template <typename T>
+concept IsRegistry = requires(const T& registry) { detail::AsRegistry(registry); };
+
 }  // namespace cppfig

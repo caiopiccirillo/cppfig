@@ -140,7 +140,7 @@ namespace {
         EXPECT_EQ(unknown[1].line, 12U);
 
         std::size_t visited = 0;
-        for (const UnknownKey key : unknown) {
+        for (const UnknownKey& key : unknown) {
             EXPECT_EQ(key.path, unknown[visited].path);
             ++visited;
         }
@@ -245,6 +245,16 @@ namespace {
         EXPECT_EQ(loaded->config.Get<settings::AppName>(), "line 1\n\t\"name\"\\end");
         ASSERT_TRUE(SaveFile(directory.File("app.conf").string(), loaded->document).ok());
         EXPECT_EQ(directory.Read("app.conf"), document);
+    }
+
+    TEST(ConfFormatTest, QuotesAndEscapesValuesOnlyWhenTheGrammarNeedsIt)
+    {
+        EXPECT_EQ(EscapeConfValue("plain-value"), "plain-value");
+        EXPECT_EQ(EscapeConfValue("two words"), "two words");
+        EXPECT_EQ(EscapeConfValue(""), R"("")");
+        EXPECT_EQ(EscapeConfValue(" padded\t"), R"(" padded\t")");
+        EXPECT_EQ(EscapeConfValue("a=b#c"), R"("a=b#c")");
+        EXPECT_EQ(EscapeConfValue("say \"hi\"\\\n\r"), R"("say \"hi\"\\\n\r")");
     }
 
     TEST(ConfigurationIOTest, EscapesMigratedStringValues)
@@ -381,6 +391,7 @@ namespace {
 
         // The configuration outlives the document it was loaded with.
         const TestConfiguration config = std::move(loaded->config);
+        // cppcheck-suppress unreadVariable ; destroying the document is the point
         loaded = InvalidArgumentError("discarded");
         EXPECT_EQ(config.Get<settings::ServerPort>(), 9000);
     }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -45,6 +46,7 @@ public:
     /// returns. Paths and unquoted values view document, but quoted values and
     /// error messages view temporary storage, so copy what must be kept.
     template <typename EntryFn, typename ErrorFn>
+        requires std::invocable<EntryFn&, const ConfEntry&> && std::invocable<ErrorFn&, const ConfError&>
     static void ForEachEntry(std::string_view document, EntryFn&& on_entry, ErrorFn&& on_error)
     {
         std::size_t offset = 0;

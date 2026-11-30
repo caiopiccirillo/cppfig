@@ -36,8 +36,9 @@ set(compile_fail_unregistered_setting_regex "has_setting")
 set(compile_fail_duplicate_env_regex "Environment override names must be unique")
 set(compile_fail_malformed_env_regex "Environment override names must be non-empty")
 set(compile_fail_get_on_temporary_regex "deleted")
+set(compile_fail_not_a_registry_regex "Configuration needs a cppfig::Registry")
 
-foreach(case_name invalid_default duplicate_setting unregistered_setting duplicate_env malformed_env get_on_temporary)
+foreach(case_name invalid_default duplicate_setting unregistered_setting duplicate_env malformed_env get_on_temporary not_a_registry)
     set(test_name compile_fail_${case_name})
     add_test(
         NAME ${test_name}

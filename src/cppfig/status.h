@@ -14,7 +14,6 @@ namespace cppfig {
 /// @brief Error codes used by cppfig operations.
 enum class StatusCode : std::uint8_t {
     kOk = 0,
-    kNotFound,
     kInvalidArgument,
     kInternal,
 };
@@ -85,12 +84,6 @@ private:
 /// @brief Returns an OK status.
 [[nodiscard]] inline auto OkStatus() -> Status { return {}; }
 
-/// @brief Returns a NotFound error status.
-[[nodiscard]] inline auto NotFoundError(std::string message) -> Status
-{
-    return { StatusCode::kNotFound, std::move(message) };
-}
-
 /// @brief Returns an InvalidArgument error status.
 [[nodiscard]] inline auto InvalidArgumentError(std::string message) -> Status
 {
@@ -104,12 +97,6 @@ private:
 }
 
 // Status-code checkers
-
-/// @brief Returns true if the status has code kNotFound.
-[[nodiscard]] inline auto IsNotFound(const Status& status) noexcept -> bool
-{
-    return status.code() == StatusCode::kNotFound;
-}
 
 /// @brief Returns true if the status has code kInvalidArgument.
 [[nodiscard]] inline auto IsInvalidArgument(const Status& status) noexcept -> bool
@@ -136,6 +123,7 @@ class StatusOr {
 
 public:
     /// @brief Constructs a StatusOr holding a value (implicit conversion).
+    // cppcheck-suppress noExplicitConstructor ; implicit like std::expected
     StatusOr(T value)  // NOLINT(google-explicit-constructor)
         : storage_(std::move(value))
     {
@@ -148,6 +136,7 @@ public:
     /// an internal error instead, so the result is never both empty and OK.
     ///
     /// @pre status must not be OK.
+    // cppcheck-suppress noExplicitConstructor ; implicit like std::expected
     StatusOr(Status status)  // NOLINT(google-explicit-constructor)
         : storage_(ErrorFrom(std::move(status)))
     {

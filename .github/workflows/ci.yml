@@ -272,7 +272,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run clang-format and clang-tidy
+      - name: Run clang-format, cppcheck and clang-tidy
         uses: devcontainers/ci@v0.3
         with:
           imageName: ${{ env.DEVCONTAINER_IMAGE }}
@@ -293,6 +293,15 @@ jobs:
             # the database is what gives the headers coverage — clang-tidy has
             # no compile command for a bare .h file.
             cmake --preset=config-debug-clang
+
+            # A hard gate as well. False positives are listed, with the reason
+            # for each, in .cppcheck-suppressions or next to the line.
+            cppcheck --project=build/debug/clang/compile_commands.json \
+              -i benchmark/benchmark_scale.cpp \
+              --std=c++20 --library=googletest \
+              --enable=style --check-level=exhaustive \
+              --inline-suppr --suppressions-list=.cppcheck-suppressions \
+              --error-exitcode=1 --quiet -j"$(nproc)"
 
             # A hard gate: any finding fails the job. Headers are covered
             # through HeaderFilterRegex in .clang-tidy.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <concepts>
@@ -160,6 +161,24 @@ struct EnumName {
     std::string_view name;
 };
 
+namespace detail {
+
+    /// True when no two entries of an EnumTraits table share a name or a value.
+    template <const auto& Names>
+    [[nodiscard]] consteval auto EnumNamesAreUnique() -> bool
+    {
+        for (std::size_t i = 0; i < std::size(Names); ++i) {
+            for (std::size_t j = i + 1; j < std::size(Names); ++j) {
+                if (Names[i].name == Names[j].name || Names[i].value == Names[j].value) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+}  // namespace detail
+
 /// @brief ConfigTraits for an enum, mapping enumerators to names through a
 /// constexpr table. Names are matched exactly; anything else fails to parse.
 ///
@@ -178,37 +197,25 @@ struct EnumName {
 template <const auto& Names>
 struct EnumTraits {
     using value_type = std::remove_cvref_t<decltype(Names[0].value)>;
+    using Entry = std::remove_cvref_t<decltype(Names[0])>;
 
     static_assert(std::size(Names) > 0, "EnumTraits needs at least one name");
-    static_assert(
-        [] {
-            for (std::size_t i = 0; i < std::size(Names); ++i) {
-                for (std::size_t j = i + 1; j < std::size(Names); ++j) {
-                    if (Names[i].name == Names[j].name || Names[i].value == Names[j].value) {
-                        return false;
-                    }
-                }
-            }
-            return true;
-        }(),
-        "EnumTraits names and values must each be unique");
+    static_assert(detail::EnumNamesAreUnique<Names>(), "EnumTraits names and values must each be unique");
 
     static auto FromString(std::string_view text) -> std::optional<value_type>
     {
-        for (const auto& entry : Names) {
-            if (entry.name == text) {
-                return entry.value;
-            }
+        const auto entry = std::ranges::find(Names, text, &Entry::name);
+        if (entry == std::ranges::end(Names)) {
+            return std::nullopt;
         }
-        return std::nullopt;
+        return entry->value;
     }
 
     static auto ToString(const value_type& value) -> std::string
     {
-        for (const auto& entry : Names) {
-            if (entry.value == value) {
-                return std::string(entry.name);
-            }
+        const auto entry = std::ranges::find(Names, value, &Entry::value);
+        if (entry != std::ranges::end(Names)) {
+            return std::string(entry->name);
         }
         return ConfigTraits<std::underlying_type_t<value_type>>::ToString(static_cast<std::underlying_type_t<value_type>>(value));
     }
