@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -134,21 +135,26 @@ namespace {
 
         const auto unknown = loaded->document.GetUnknownKeys();
         ASSERT_EQ(unknown.size(), 2U);
-        EXPECT_EQ(unknown[0].path, "legacy.removed");
-        EXPECT_EQ(unknown[0].line, 10U);
-        EXPECT_EQ(unknown[1].path, "future.added");
-        EXPECT_EQ(unknown[1].line, 12U);
+        EXPECT_EQ(unknown.at(0).path, "legacy.removed");
+        EXPECT_EQ(unknown.at(0).line, 10U);
+        EXPECT_EQ(unknown.at(1).path, "future.added");
+        EXPECT_EQ(unknown.at(1).line, 12U);
+#ifdef __cpp_exceptions
+        EXPECT_THROW((void)unknown.at(2), std::out_of_range);
+#else
+        EXPECT_DEATH((void)unknown.at(2), "");
+#endif
 
         std::size_t visited = 0;
         for (const UnknownKey& key : unknown) {
-            EXPECT_EQ(key.path, unknown[visited].path);
+            EXPECT_EQ(key.path, unknown.at(visited).path);
             ++visited;
         }
         EXPECT_EQ(visited, 2U);
 
         // Keys are positions in the text, so they survive moving the document.
         const ConfDocument moved = std::move(loaded->document);
-        EXPECT_EQ(moved.GetUnknownKeys()[1].path, "future.added");
+        EXPECT_EQ(moved.GetUnknownKeys().at(1).path, "future.added");
 
         ASSERT_TRUE(SaveFile(directory.File("app.conf").string(), moved).ok());
         EXPECT_EQ(directory.Read("app.conf"), document);

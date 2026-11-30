@@ -61,11 +61,11 @@ CheckOptions:
   # Functions: CamelCase (Get, FromText, LoadFile), except:
   # - the members a setting declares: default_value, validator;
   # - members named as in the standard library so that StatusOr reads like
-  #   std::expected and UnknownKeys like a range: value, has_value, error,
-  #   begin, end, size, empty;
+  #   std::expected and UnknownKeys like a container: value, has_value, error,
+  #   begin, end, size, empty, at;
   # - Status's accessors, named as in absl::Status: ok, code, message.
   - { key: readability-identifier-naming.FunctionCase,           value: CamelCase  }
-  - { key: readability-identifier-naming.FunctionIgnoredRegexp,  value: '^(default_value|validator|value|has_value|error|begin|end|size|empty|ok|code|message)$' }
+  - { key: readability-identifier-naming.FunctionIgnoredRegexp,  value: '^(default_value|validator|value|has_value|error|begin|end|size|empty|at|ok|code|message)$' }
 
   # Variables and members: lower_case, with a trailing _ when private or
   # protected
