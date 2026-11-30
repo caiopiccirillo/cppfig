@@ -318,10 +318,10 @@ namespace detail {
 
 }  // namespace detail
 
-template <typename RegistryType>
+template <IsRegistry RegistryType>
 struct LoadResult;
 
-template <typename RegistryType>
+template <IsRegistry RegistryType>
 class ConfigurationBuilder;
 
 /// @brief An initialized, immutable configuration with direct typed storage.
@@ -332,6 +332,10 @@ class ConfigurationBuilder;
 /// to this object's lifetime.
 template <typename RegistryType>
 class Configuration {
+    // A static_assert rather than a constraint on the template parameter:
+    // document.h declares Configuration without including the registry headers.
+    static_assert(IsRegistry<RegistryType>, "Configuration needs a cppfig::Registry or a struct derived from one");
+
 public:
     using registry_type = RegistryType;
     using values_type = RegistryType::values_type;
@@ -505,7 +509,7 @@ private:
 ///
 /// Save the document if it has migrations to persist, then keep the
 /// configuration; the document may be discarded independently.
-template <typename RegistryType>
+template <IsRegistry RegistryType>
 struct LoadResult {
     Configuration<RegistryType> config;
     ConfDocument document;
@@ -519,7 +523,7 @@ struct LoadResult {
 /// @code
 /// auto config = cppfig::ConfigurationBuilder<AppRegistry> {}.Set<settings::ServerPort>(9000).Build();
 /// @endcode
-template <typename RegistryType>
+template <IsRegistry RegistryType>
 class ConfigurationBuilder {
 public:
     ConfigurationBuilder() = default;

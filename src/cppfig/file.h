@@ -257,7 +257,7 @@ namespace detail {
 ///
 /// A missing file yields defaults and a document holding them; save the
 /// document to create the file. Errors name the file as given.
-template <typename RegistryType>
+template <IsRegistry RegistryType>
 [[nodiscard]] auto LoadFile(const std::filesystem::path& path, LoadOptions options = {}) -> StatusOr<LoadResult<RegistryType>>
 {
     auto text = ReadConfFile(path);

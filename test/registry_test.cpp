@@ -159,6 +159,11 @@ namespace {
     /// diagnostics, clangd hovers and symbol names readable.
     struct DerivedRegistry : Registry<settings::ServerPort, settings::AppName> { };
 
+    static_assert(IsRegistry<TestRegistry>);
+    static_assert(IsRegistry<DerivedRegistry>);
+    static_assert(!IsRegistry<settings::ServerPort>);
+    static_assert(!IsRegistry<int>);
+
     TEST(RegistryTest, DerivedRegistryWorksLikeItsBase)
     {
         auto loaded = Configuration<DerivedRegistry>::FromDefaults();
