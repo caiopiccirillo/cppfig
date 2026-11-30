@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <concepts>
 #include <cstddef>
@@ -208,10 +209,8 @@ struct OneOfValidator : ValidatorOps<OneOfValidator<Element, N>> {
         }
     [[nodiscard]] constexpr auto operator()(const T& value) const -> ValidationResult
     {
-        for (const auto& allowed : allowed_values) {
-            if (value == allowed) {
-                return ValidationResult::Ok();
-            }
+        if (std::ranges::any_of(allowed_values, [&value](const Element& allowed) -> bool { return value == allowed; })) {
+            return ValidationResult::Ok();
         }
         return ValidationResult::Error("Value is not in the list of allowed values");
     }
