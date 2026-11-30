@@ -247,6 +247,16 @@ namespace {
         EXPECT_EQ(directory.Read("app.conf"), document);
     }
 
+    TEST(ConfFormatTest, QuotesAndEscapesValuesOnlyWhenTheGrammarNeedsIt)
+    {
+        EXPECT_EQ(EscapeConfValue("plain-value"), "plain-value");
+        EXPECT_EQ(EscapeConfValue("two words"), "two words");
+        EXPECT_EQ(EscapeConfValue(""), R"("")");
+        EXPECT_EQ(EscapeConfValue(" padded\t"), R"(" padded\t")");
+        EXPECT_EQ(EscapeConfValue("a=b#c"), R"("a=b#c")");
+        EXPECT_EQ(EscapeConfValue("say \"hi\"\\\n\r"), R"("say \"hi\"\\\n\r")");
+    }
+
     TEST(ConfigurationIOTest, EscapesMigratedStringValues)
     {
 
