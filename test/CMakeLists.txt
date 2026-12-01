@@ -1,6 +1,6 @@
 include(GoogleTest)
 
-set(unit_tests registry_test configuration_test concurrency_test traits_test)
+set(unit_tests registry_test configuration_test concurrency_test traits_test status_test)
 if(NOT CPPFIG_THREAD_SANITIZER)
     list(APPEND unit_tests allocation_test)
 endif()

@@ -6,7 +6,9 @@
 #include <concepts>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -41,8 +43,8 @@ namespace detail {
                 return std::nullopt;
             }
             T value {};
-            const auto* first = text.data();
-            const auto* last = first + text.size();
+            const char* first = text.data();
+            const char* last = std::to_address(text.end());
             const auto result = std::from_chars(first, last, value);
             if (result.ec != std::errc {} || result.ptr != last) {
                 return std::nullopt;
@@ -54,7 +56,7 @@ namespace detail {
         {
             // Every digit of the largest value, and a sign.
             std::array<char, std::numeric_limits<T>::digits10 + 2> buffer {};
-            const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
+            const auto result = std::to_chars(buffer.data(), std::to_address(buffer.end()), value);
             return std::string(buffer.data(), result.ptr);
         }
     };
@@ -101,7 +103,7 @@ namespace detail {
         static auto ToString(T value) -> std::string
         {
             std::array<char, kMaxFloatingTextSize> buffer {};
-            const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::general);
+            const auto result = std::to_chars(buffer.data(), std::to_address(buffer.end()), value, std::chars_format::general);
             return std::string(buffer.data(), result.ptr);
         }
 
@@ -109,8 +111,8 @@ namespace detail {
         static auto Parse(std::string_view text) -> std::optional<T>
         {
             T value {};
-            const auto* first = text.data();
-            const auto* last = first + text.size();
+            const char* first = text.data();
+            const char* last = std::to_address(text.end());
             const auto result = std::from_chars(first, last, value, std::chars_format::general);
             if (result.ec != std::errc {} || result.ptr != last) {
                 return std::nullopt;
@@ -167,14 +169,10 @@ namespace detail {
     template <const auto& Names>
     [[nodiscard]] consteval auto EnumNamesAreUnique() -> bool
     {
-        for (std::size_t i = 0; i < std::size(Names); ++i) {
-            for (std::size_t j = i + 1; j < std::size(Names); ++j) {
-                if (Names[i].name == Names[j].name || Names[i].value == Names[j].value) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        using Entry = std::ranges::range_value_t<decltype(Names)>;
+        return std::ranges::all_of(Names, [](const Entry& entry) {
+            return std::ranges::count(Names, entry.name, &Entry::name) == 1 && std::ranges::count(Names, entry.value, &Entry::value) == 1;
+        });
     }
 
 }  // namespace detail
@@ -196,8 +194,8 @@ namespace detail {
 /// which the table then fails to parse back; list every value a setting can hold.
 template <const auto& Names>
 struct EnumTraits {
-    using value_type = std::remove_cvref_t<decltype(Names[0].value)>;
-    using Entry = std::remove_cvref_t<decltype(Names[0])>;
+    using Entry = std::ranges::range_value_t<decltype(Names)>;
+    using value_type = decltype(Entry::value);
 
     static_assert(std::size(Names) > 0, "EnumTraits needs at least one name");
     static_assert(detail::EnumNamesAreUnique<Names>(), "EnumTraits names and values must each be unique");

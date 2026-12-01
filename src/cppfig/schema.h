@@ -17,7 +17,7 @@ namespace detail {
     // repeating a type necessarily repeats its static path as well.
     [[nodiscard]] constexpr auto IsPathPrefix(std::string_view prefix, std::string_view path) -> bool
     {
-        return path.size() > prefix.size() && path.starts_with(prefix) && path[prefix.size()] == '.';
+        return path.starts_with(prefix) && path.substr(prefix.size()).starts_with('.');
     }
 
     [[nodiscard]] constexpr auto IsPathWellFormed(std::string_view path) -> bool
@@ -26,15 +26,15 @@ namespace detail {
         if (path.empty() || path.front() == '.' || path.back() == '.') {
             return false;
         }
-        for (std::size_t i = 0; i < path.size(); ++i) {
-            const char c = path[i];
+        // A plain loop: the 1024-setting registry runs this at compile time
+        // for every path, and the ranges algorithms make that markedly slower.
+        char previous = '\0';
+        for (const char c : path) {
             const auto value = static_cast<unsigned char>(c);
-            if (value <= ' ' || value == kDelete || c == '=' || c == '#' || c == '"' || c == '\\') {
+            if (value <= ' ' || value == kDelete || c == '=' || c == '#' || c == '"' || c == '\\' || (c == '.' && previous == '.')) {
                 return false;
             }
-            if (c == '.' && i > 0 && path[i - 1] == '.') {
-                return false;
-            }
+            previous = c;
         }
         return true;
     }
@@ -72,7 +72,7 @@ namespace detail {
         std::size_t last = N;
         while (first < last) {
             const std::size_t middle = first + ((last - first) / 2);
-            const auto& entry = table[middle];
+            const auto& entry = table.at(middle);
             if (entry.key < key) {
                 first = middle + 1;
             }
@@ -123,7 +123,7 @@ public:
         static_assert(has_setting<S>, "The requested setting is not present in this Registry");
         constexpr std::array<bool, size> matches { std::is_same_v<S, Settings>... };
         for (std::size_t i = 0; i < size; ++i) {
-            if (matches[i]) {
+            if (matches.at(i)) {
                 return i;
             }
         }
@@ -168,7 +168,7 @@ private:
     {
         std::array<detail::KeyEntry, size> entries {};
         std::size_t index = 0;
-        ((entries[index] = detail::KeyEntry { .key = Settings::path, .index = index }, ++index), ...);
+        ((entries.at(index) = detail::KeyEntry { .key = Settings::path, .index = index }, ++index), ...);
         std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) { return left.key < right.key; });
         return entries;
     }
@@ -178,8 +178,8 @@ private:
     [[nodiscard]] static consteval auto SortedPathsAreUnique() -> bool
     {
         for (std::size_t i = 1; i < sorted_paths.size(); ++i) {
-            const auto& previous = sorted_paths[i - 1].key;
-            const auto& current = sorted_paths[i].key;
+            const auto& previous = sorted_paths.at(i - 1).key;
+            const auto& current = sorted_paths.at(i).key;
             if (previous == current || detail::IsPathPrefix(previous, current)) {
                 return false;
             }
@@ -195,7 +195,7 @@ private:
             std::size_t index = 0;
             ([&] {
                 if constexpr (HasEnvOverride<Settings>) {
-                    entries[count++] = detail::KeyEntry { .key = GetEnvOverride<Settings>(), .index = index };
+                    entries.at(count++) = detail::KeyEntry { .key = GetEnvOverride<Settings>(), .index = index };
                 }
                 ++index;
             }(),
@@ -215,7 +215,7 @@ private:
     [[nodiscard]] static consteval auto SortedEnvNamesAreUnique() -> bool
     {
         for (std::size_t i = 1; i < sorted_env_overrides.size(); ++i) {
-            if (sorted_env_overrides[i - 1].key == sorted_env_overrides[i].key) {
+            if (sorted_env_overrides.at(i - 1).key == sorted_env_overrides.at(i).key) {
                 return false;
             }
         }

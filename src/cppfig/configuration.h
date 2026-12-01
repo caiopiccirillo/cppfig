@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -55,11 +56,12 @@ namespace detail {
         [[nodiscard]] auto empty() const noexcept -> bool { return count_ == 0; }
 
         /// Adds an error whose message is the concatenation of parts.
-        template <typename... Parts>
-        void Add(const Parts&... parts)
+        void Add(std::initializer_list<std::string_view> parts)
         {
             if (Begin()) {
-                (text_.append(std::string_view(parts)), ...);
+                for (const std::string_view part : parts) {
+                    text_.append(part);
+                }
             }
         }
 
@@ -104,7 +106,7 @@ namespace detail {
         void AppendNumber(std::size_t value)
         {
             std::array<char, std::numeric_limits<std::size_t>::digits10 + 1> buffer {};
-            const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
+            const auto result = std::to_chars(buffer.data(), std::to_address(buffer.end()), value);
             text_.append(buffer.data(), result.ptr);
         }
 
@@ -304,7 +306,7 @@ namespace detail {
 
         [[nodiscard]] static auto Run(std::size_t index, void* slot, const SlotRequest& request) -> Status
         {
-            return functions[index](slot, request);
+            return functions.at(index)(slot, request);
         }
     };
 
@@ -425,8 +427,8 @@ private:
         const auto slots = SlotTable::Addresses(candidates);
         detail::ErrorList errors;
         for (std::size_t i = 0; i < RegistryType::size; ++i) {
-            if (auto status = SlotTable::Run(i, slots[i], { detail::SlotOperation::kCheck, {} }); !status.ok()) {
-                errors.Add(status.message());
+            if (auto status = SlotTable::Run(i, slots.at(i), { detail::SlotOperation::kCheck, {} }); !status.ok()) {
+                errors.Add({ status.message() });
             }
         }
         if (!errors.empty()) {
@@ -450,15 +452,15 @@ private:
                 }
                 return;
             }
-            if (state.file_lines[index] != 0) {
+            if (state.file_lines.at(index) != 0) {
                 const std::string message = "duplicate setting '" + std::string(entry.path) + "' (first set on line "
-                    + std::to_string(state.file_lines[index]) + ")";
+                    + std::to_string(state.file_lines.at(index)) + ")";
                 state.errors.AddAt(state.source, entry.line, entry.column, message);
                 return;
             }
-            state.file_lines[index] = detail::CompactLine(entry.line);
+            state.file_lines.at(index) = detail::CompactLine(entry.line);
 
-            if (auto status = SlotTable::Run(index, state.slots[index], { detail::SlotOperation::kAssignFileText, entry.text }); !status.ok()) {
+            if (auto status = SlotTable::Run(index, state.slots.at(index), { detail::SlotOperation::kAssignFileText, entry.text }); !status.ok()) {
                 state.errors.AddAt(state.source, entry.line, entry.value_column, status.message());
             }
         };
@@ -480,8 +482,8 @@ private:
                     return;
                 }
                 applied.set(index);
-                if (auto status = SlotTable::Run(index, state.slots[index], { detail::SlotOperation::kAssignEnvironmentText, value }); !status.ok()) {
-                    state.errors.Add("environment variable ", name, ": ", status.message());
+                if (auto status = SlotTable::Run(index, state.slots.at(index), { detail::SlotOperation::kAssignEnvironmentText, value }); !status.ok()) {
+                    state.errors.Add({ "environment variable ", name, ": ", status.message() });
                 }
             });
         }
@@ -494,9 +496,9 @@ private:
     static void CompleteFromDefaults(LoadState& state)
     {
         for (std::size_t i = 0; i < RegistryType::size; ++i) {
-            if (state.file_lines[i] == 0) {
-                if (auto status = SlotTable::Run(i, state.slots[i], { detail::SlotOperation::kAddDefault, {}, &state.migrations }); !status.ok()) {
-                    state.errors.Add(status.message());
+            if (state.file_lines.at(i) == 0) {
+                if (auto status = SlotTable::Run(i, state.slots.at(i), { detail::SlotOperation::kAddDefault, {}, &state.migrations }); !status.ok()) {
+                    state.errors.Add({ status.message() });
                 }
             }
         }

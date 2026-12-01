@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdlib>
 #include <iterator>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,6 +23,17 @@ struct UnknownKey {
 };
 
 namespace detail {
+
+    /// Throws std::out_of_range, or terminates when exceptions are disabled.
+    [[noreturn]] inline void ThrowOutOfRange(const char* message)
+    {
+#ifdef __cpp_exceptions
+        throw std::out_of_range(message);
+#else
+        (void)message;
+        std::abort();
+#endif
+    }
 
     /// Where an unknown key's path sits in the document text. Positions rather
     /// than views or copies: they stay valid when the document is moved, and
@@ -67,21 +80,42 @@ public:
     private:
         friend class UnknownKeys;
 
-        Iterator(std::string_view text, const detail::KeyPosition* position)
+        using PositionIterator = std::span<const detail::KeyPosition>::iterator;
+
+        Iterator(std::string_view text, PositionIterator position)
             : text_(text)
             , position_(position)
         {
         }
 
         std::string_view text_;
-        const detail::KeyPosition* position_ = nullptr;
+        PositionIterator position_;
     };
 
     [[nodiscard]] auto size() const noexcept -> std::size_t { return positions_.size(); }
     [[nodiscard]] auto empty() const noexcept -> bool { return positions_.empty(); }
-    [[nodiscard]] auto operator[](std::size_t index) const -> UnknownKey { return MakeKey(text_, positions_[index]); }
-    [[nodiscard]] auto begin() const -> Iterator { return { text_, positions_.data() }; }
-    [[nodiscard]] auto end() const -> Iterator { return { text_, positions_.data() + positions_.size() }; }
+
+    /// The key at index, which must be less than size(). Unchecked, as for
+    /// standard containers; at() is the checked form.
+    [[nodiscard]] auto operator[](std::size_t index) const -> UnknownKey
+    {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): the unchecked accessor
+        return MakeKey(text_, positions_[index]);
+    }
+
+    /// The key at index. An index past the end throws std::out_of_range, or
+    /// terminates the program when exceptions are disabled.
+    [[nodiscard]] auto at(std::size_t index) const -> UnknownKey
+    {
+        if (index >= positions_.size()) {
+            detail::ThrowOutOfRange("cppfig::UnknownKeys::at: index out of range");
+        }
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access): checked above
+        return MakeKey(text_, positions_[index]);
+    }
+
+    [[nodiscard]] auto begin() const -> Iterator { return { text_, positions_.begin() }; }
+    [[nodiscard]] auto end() const -> Iterator { return { text_, positions_.end() }; }
 
 private:
     friend class ConfDocument;

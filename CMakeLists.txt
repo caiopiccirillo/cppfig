@@ -40,6 +40,17 @@ option(STRICT_BUILD "Enable warnings as errors" ON)
 # to a consumer that adds this project.
 add_library(cppfig_warnings INTERFACE)
 
+# Bounds checks in the standard library for every configuration but Release:
+# an out-of-range subscript on a std::array, std::string_view, std::span or
+# std::vector stops the program instead of reading past the end, in the tests,
+# the sanitizer builds and the fuzzers alike. Release, which the benchmarks
+# use, keeps the unchecked operators. The first macro is libstdc++'s, the
+# second libc++'s.
+target_compile_definitions(cppfig_warnings INTERFACE
+    $<$<NOT:$<CONFIG:Release>>:_GLIBCXX_ASSERTIONS>
+    $<$<NOT:$<CONFIG:Release>>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE>
+)
+
 if(STRICT_BUILD)
     message(STATUS "Strict build enabled — adding comprehensive compiler warnings")
 

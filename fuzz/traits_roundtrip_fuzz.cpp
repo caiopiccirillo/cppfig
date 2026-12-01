@@ -22,6 +22,7 @@
 #include <cstring>
 #include <filesystem>
 #include <ratio>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -115,13 +116,15 @@ void CheckDuration(std::string_view text)
 
 extern "C" auto LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) -> int
 {
-    if (size == 0) {
+    const std::span<const std::uint8_t> input(data, size);
+    if (input.empty()) {
         return 0;
     }
+    const auto rest = input.subspan(1);
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): libFuzzer's interface takes bytes.
-    const std::string_view text(reinterpret_cast<const char*>(data) + 1, size - 1);
+    const std::string_view text(reinterpret_cast<const char*>(rest.data()), rest.size());
 
-    switch (data[0] % 24) {
+    switch (input.front() % 24) {
     case 0:
         CheckText<bool>(text);
         break;

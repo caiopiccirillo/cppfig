@@ -311,6 +311,9 @@ template <typename Element = void, typename... Values>
 {
     static_assert(sizeof...(Values) > 0, "OneOf needs at least one allowed value");
     using ElementType = detail::OneOfElement<Element, Values...>;
+    // A string literal converts to a std::string_view of its text, which goes
+    // through a pointer to its first character.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
     return { {}, { static_cast<ElementType>(values)... } };
 }
 

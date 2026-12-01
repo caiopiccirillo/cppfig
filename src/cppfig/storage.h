@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <utility>
 
@@ -56,17 +57,15 @@ struct StorageOrder {
     static constexpr std::array<std::size_t, size> order = [] {
         constexpr std::array<std::size_t, size> alignments { alignof(typename Settings::value_type)... };
         std::array<std::size_t, size> indices {};
-        for (std::size_t i = 0; i < size; ++i) {
-            indices[i] = i;
-        }
+        std::iota(indices.begin(), indices.end(), std::size_t { 0 });
         std::sort(indices.begin(), indices.end(), [&](std::size_t left, std::size_t right) {
-            return alignments[left] != alignments[right] ? alignments[left] > alignments[right] : left < right;
+            return alignments.at(left) != alignments.at(right) ? alignments.at(left) > alignments.at(right) : left < right;
         });
         return indices;
     }();
 
     template <std::size_t... K>
-    static auto Make(std::index_sequence<K...>) -> std::index_sequence<order[K]...>;
+    static auto Make(std::index_sequence<K...>) -> std::index_sequence<order.at(K)...>;
 
     using type = decltype(Make(std::make_index_sequence<size>()));
 };

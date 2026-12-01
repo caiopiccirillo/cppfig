@@ -8,6 +8,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <span>
 #include <vector>
 
 extern "C" auto LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) -> int;
@@ -27,8 +28,9 @@ void RunFile(const std::filesystem::path& path)
 auto main(int argc, char** argv) -> int
 {
     std::size_t count = 0;
-    for (int i = 1; i < argc; ++i) {
-        const std::filesystem::path argument(argv[i]);
+    const std::span<char*> arguments(argv, static_cast<std::size_t>(argc));
+    for (const char* argument_text : arguments.subspan(1)) {
+        const std::filesystem::path argument(argument_text);
         if (std::filesystem::is_directory(argument)) {
             for (const auto& entry : std::filesystem::recursive_directory_iterator(argument)) {
                 if (entry.is_regular_file()) {

@@ -12,6 +12,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -44,11 +45,12 @@ struct cppfig::ConfigTraits<cppfig::test::Point> {
             return std::nullopt;
         }
         cppfig::test::Point point;
-        const auto first = std::from_chars(text.data(), text.data() + comma, point.x);
-        const auto* second_begin = text.data() + comma + 1;
-        const auto second = std::from_chars(second_begin, text.data() + text.size(), point.y);
-        if (first.ec != std::errc {} || first.ptr != text.data() + comma || second.ec != std::errc {}
-            || second.ptr != text.data() + text.size()) {
+        const std::string_view x_text = text.substr(0, comma);
+        const std::string_view y_text = text.substr(comma + 1);
+        const auto first = std::from_chars(x_text.data(), std::to_address(x_text.end()), point.x);
+        const auto second = std::from_chars(y_text.data(), std::to_address(y_text.end()), point.y);
+        if (first.ec != std::errc {} || first.ptr != std::to_address(x_text.end()) || second.ec != std::errc {}
+            || second.ptr != std::to_address(y_text.end())) {
             return std::nullopt;
         }
         return point;

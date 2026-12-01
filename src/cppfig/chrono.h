@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <limits>
@@ -111,10 +112,7 @@ struct ConfigTraits<std::chrono::duration<Rep, Period>> {
     {
         const bool negative = !text.empty() && text.front() == '-';
         const std::size_t digits_start = negative ? 1 : 0;
-        std::size_t unit_start = digits_start;
-        while (unit_start < text.size() && text[unit_start] >= '0' && text[unit_start] <= '9') {
-            ++unit_start;
-        }
+        const std::size_t unit_start = std::min(text.find_first_not_of("0123456789", digits_start), text.size());
         const auto magnitude = ConfigTraits<unsigned long long>::FromString(text.substr(digits_start, unit_start - digits_start));
         if (!magnitude) {
             return std::nullopt;

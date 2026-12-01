@@ -1,5 +1,6 @@
 Checks: >
   bugprone-*,
+  cppcoreguidelines-pro-bounds-*,
   google-*,
   misc-*,
   modernize-*,
@@ -21,6 +22,11 @@ Checks: >
 #   the trailing form; void functions keep the leading one.
 # - portability-avoid-pragma-once: every supported compiler has #pragma once.
 # - readability-identifier-length: short names such as c, i and fd are clear.
+#
+# Of the C++ Core Guidelines checks, the bounds profile is on: no unchecked
+# subscripts (use at(), algorithms or range-for), no pointer arithmetic and no
+# array-to-pointer decay. The few places a C API needs a raw pointer say why
+# next to a NOLINT.
 #
 # test/, fuzz/, benchmark/ and examples/ relax a few more in their own
 # .clang-tidy files.
@@ -61,11 +67,11 @@ CheckOptions:
   # Functions: CamelCase (Get, FromText, LoadFile), except:
   # - the members a setting declares: default_value, validator;
   # - members named as in the standard library so that StatusOr reads like
-  #   std::expected and UnknownKeys like a range: value, has_value, error,
-  #   begin, end, size, empty;
+  #   std::expected and UnknownKeys like a container: value, has_value, error,
+  #   begin, end, size, empty, at;
   # - Status's accessors, named as in absl::Status: ok, code, message.
   - { key: readability-identifier-naming.FunctionCase,           value: CamelCase  }
-  - { key: readability-identifier-naming.FunctionIgnoredRegexp,  value: '^(default_value|validator|value|has_value|error|begin|end|size|empty|ok|code|message)$' }
+  - { key: readability-identifier-naming.FunctionIgnoredRegexp,  value: '^(default_value|validator|value|has_value|error|begin|end|size|empty|at|ok|code|message)$' }
 
   # Variables and members: lower_case, with a trailing _ when private or
   # protected

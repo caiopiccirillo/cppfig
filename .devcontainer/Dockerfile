@@ -11,9 +11,9 @@ RUN if [ "${REINSTALL_CMAKE_VERSION_FROM_SOURCE}" != "none" ]; then \
     fi \
     && rm -f /tmp/reinstall-cmake.sh
 
-# [Optional] Uncomment this section to install additional packages.
+# Build, documentation and static-analysis tools.
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
-    && apt-get -y install --no-install-recommends lsb-release wget software-properties-common gnupg ninja-build doxygen graphviz
+    && apt-get -y install --no-install-recommends lsb-release wget software-properties-common gnupg ninja-build doxygen graphviz cppcheck
 
 COPY ./reinstall-llvm.sh /tmp/
 
